@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Django data (contains personal data and password hashes)
+db.sqlite3
+db.sqlite3.*
+*.sqlite3
+media/
+media.*/
+media_*/
+staticfiles/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Backups and temporary copies
+backups/
+*.bak
+*.bak*
+
+# Editors and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

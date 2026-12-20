@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CarePath Dashboard</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial;
+            background: #f4f6f9;
+        }
+
+        header {
+            background: #164e63;
+            color: white;
+            padding: 20px;
+        }
+
+        .container {
+            padding: 30px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #ddd;
+        }
+
+        .card h3 {
+            color: #164e63;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h2>CarePath</h2>
+    <p>Reception Dashboard</p>
+</header>
+
+<form method="post" action="/accounts/logout/">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">
+        Logout
+    </button>
+</form>
+
+<div class="container">
+    <h2>Welcome, Receptionist!</h2>
+
+    <div class="cards">
+        
+            <a href="/reception/register/" style="text-decoration: none; color: inherit;">
+                <div class="card">
+            <h3>Register Patient</h3>
+            <p>Add a new patient</p>
+             </div>
+</a>
+
+<a href="/reception/patients/" style="text-decoration: none; color: inherit;">
+    <div class="card">
+        <h3>Search Patient</h3>
+        <p>Search existing patient records</p>
+    </div>
+</a>
+           
+<a href="/reception/doctors/" style="text-decoration: none; color: inherit;">
+    <div class="card">
+        <h3>Doctors Today</h3>
+        <p>View today's available doctors</p>
+    </div>
+</a>
+
+<a href="/reception/appointments/" style="text-decoration: none; color: inherit;">
+    <div class="card">
+            <h3>Appointments</h3>
+            <p>Manage appointments</p>
+        </div>
+       
+</a>
+ 
+
+        <div class="card">
+            <h3>Patient Records</h3>
+            <p>View patient details</p>
+        </div>
+
+        <div class="card">
+            <h3>Today's Queue</h3>
+            <p>Manage waiting patients</p>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

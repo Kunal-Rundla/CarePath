@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Laboratory | CarePath</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width: 1100px;">
+
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h2 class="mb-0">CarePath</h2>
+            <h5 class="text-muted mb-0">Laboratory</h5>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/lab/" class="btn btn-outline-secondary btn-sm">Refresh</a>
+            <form method="post" action="/accounts/logout/">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
+            </form>
+        </div>
+    </div>
+
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <!-- Pending -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">Pending tests ({{ pending|length }})</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Ordered</th>
+                        <th>Token / Visit</th>
+                        <th>Patient</th>
+                        <th>Test</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in pending %}
+                    <tr>
+                        <td>{{ o.ordered_at|date:"d M, H:i" }}</td>
+                        <td>
+                            <strong>{{ o.visit.token_number }}</strong><br>
+                            <small class="text-muted">{{ o.visit.visit_id }}</small>
+                        </td>
+                        <td>
+                            {{ o.visit.patient.full_name }}<br>
+                            <small class="text-muted">{{ o.visit.patient.patient_id }}</small>
+                        </td>
+                        <td><strong>{{ o.test.name }}</strong></td>
+                        <td><span class="badge bg-warning text-dark">{{ o.get_status_display }}</span></td>
+                        <td>
+                            {% if o.status == "ORDERED" %}
+                                <form method="post" action="/lab/orders/{{ o.pk }}/status/">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="status" value="SAMPLE_COLLECTED">
+                                    <button type="submit" class="btn btn-sm btn-primary">Mark sample collected</button>
+                                </form>
+                            {% elif o.status == "SAMPLE_COLLECTED" %}
+                                <form method="post" action="/lab/orders/{{ o.pk }}/status/">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="status" value="PROCESSING">
+                                    <button type="submit" class="btn btn-sm btn-primary">Start processing</button>
+                                </form>
+                            {% elif o.status == "PROCESSING" %}
+                                <form method="post" action="/lab/orders/{{ o.pk }}/report/" enctype="multipart/form-data"
+                                      class="d-flex gap-2 align-items-center">
+                                    {% csrf_token %}
+                                    <input type="file" name="report_file" accept=".pdf,.jpg,.jpeg,.png"
+                                           class="form-control form-control-sm" required>
+                                    <button type="submit" class="btn btn-sm btn-success text-nowrap">Upload and mark ready</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">No pending tests.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recently completed -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-header">Recently completed</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <tbody>
+                    {% for o in recent_ready %}
+                    <tr>
+                        <td>{{ o.updated_at|date:"d M, H:i" }}</td>
+                        <td>{{ o.visit.patient.full_name }} <small class="text-muted">{{ o.visit.patient.patient_id }}</small></td>
+                        <td>{{ o.test.name }}</td>
+                        <td class="text-end">
+                            {% if o.report_file %}
+                                <a href="/reports/{{ o.pk }}/" target="_blank" class="btn btn-sm btn-outline-primary">View report</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td class="text-center text-muted py-3">Nothing completed yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>

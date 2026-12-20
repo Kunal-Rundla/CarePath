@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="refresh" content="30">
+    <title>My Queue | CarePath</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width: 960px;">
+
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h2 class="mb-0">CarePath</h2>
+            <h5 class="text-muted mb-0">
+                Dr. {{ doctor.user.get_full_name|default:doctor.user.username }}
+                ({{ doctor.department.name }}{% if doctor.room_number %}, Room {{ doctor.room_number }}{% endif %})
+            </h5>
+            <small class="text-muted">{{ today|date:"l, d M Y" }} | Status:
+                <span class="badge bg-info text-dark">{{ doctor.get_current_status_display }}</span>
+            </small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/doctor/" class="btn btn-outline-secondary btn-sm">Refresh</a>
+            <form method="post" action="/accounts/logout/">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
+            </form>
+        </div>
+    </div>
+
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <!-- With the doctor now -->
+    <div class="card shadow-sm mb-3 border-primary">
+        <div class="card-header bg-primary text-white">Now with doctor</div>
+        <div class="card-body">
+            {% if current %}
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <span class="display-4 fw-bold">{{ current.token_number }}</span>
+                        <div>
+                            <strong>{{ current.patient.full_name }}</strong>
+                            <span class="badge bg-dark">{{ current.patient.patient_id }}</span>
+                            <span class="badge bg-secondary">{{ current.get_source_display }}</span><br>
+                            <small class="text-muted">
+                                {{ current.patient.get_gender_display }},
+                                DOB {{ current.patient.date_of_birth|date:"d M Y" }}{% if current.patient.dob_is_estimated %} (approx.){% endif %}
+                                {% if current.reason %} | Reason: {{ current.reason }}{% endif %}
+                            </small>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                                               <a href="/doctor/consultation/{{ current.pk }}/" class="btn btn-success">Open consultation</a>
+                        <form method="post" action="/doctor/visits/{{ current.pk }}/skip/">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-warning">Skip (not present)</button>
+                        </form>
+                    </div>
+                </div>
+            {% else %}
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <span class="text-muted">No patient with the doctor right now.</span>
+                    <form method="post" action="/doctor/call-next/">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary btn-lg" {% if not waiting %}disabled{% endif %}>
+                            Call next patient
+                        </button>
+                    </form>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Waiting -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-header">Waiting ({{ waiting|length }})</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr><th>Token</th><th>Patient</th><th>Reason</th><th>Type</th><th>Waiting since</th></tr>
+                </thead>
+                <tbody>
+                    {% for v in waiting %}
+                    <tr>
+                        <td><strong>{{ v.token_number }}</strong></td>
+                        <td>{{ v.patient.full_name }} <small class="text-muted">{{ v.patient.patient_id }}</small></td>
+                        <td>{{ v.reason|default:"-" }}</td>
+                        <td>{{ v.get_source_display }}</td>
+                        <td>{{ v.queue_joined_at|time:"H:i" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-muted py-3">Nobody is waiting.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if awaiting %}
+    <div class="card shadow-sm mb-3 border-warning">
+        <div class="card-header">Waiting for lab reports ({{ awaiting|length }})</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <tbody>
+                    {% for item in awaiting %}
+                    <tr>
+                        <td>
+                            <strong>{{ item.visit.token_number }}</strong>
+                            {% if item.earlier_day %}<br><small class="text-muted">{{ item.visit.visit_date|date:"d M" }}</small>{% endif %}
+                        </td>
+                        <td>
+                            {{ item.visit.patient.full_name }}
+                            <small class="text-muted">{{ item.visit.patient.patient_id }}</small>
+                        </td>
+                        <td>
+                            {% for o in item.orders %}
+                            <div>
+                                {{ o.test.name }}
+                                <span class="badge {% if o.status == 'REPORT_READY' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ o.get_status_display }}</span>
+                                {% if o.status == "REPORT_READY" and o.report_file %}
+                                    <a href="/reports/{{ o.pk }}/" target="_blank" class="small">View report</a>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </td>
+                        <td class="text-end">
+                            {% if item.can_send_back %}
+                                <form method="post" action="/doctor/visits/{{ item.visit.pk }}/review/">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-primary">Send back to queue for review</button>
+                                </form>
+                            {% elif item.earlier_day %}
+                                <small class="text-muted">Earlier day. Ask the patient to book a follow-up.</small>
+                            {% else %}
+                                <small class="text-muted">Reports pending</small>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Skipped -->
+    {% if skipped %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-header">Skipped ({{ skipped|length }})</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <tbody>
+                    {% for v in skipped %}
+                    <tr>
+                        <td><strong>{{ v.token_number }}</strong></td>
+                        <td>{{ v.patient.full_name }} <small class="text-muted">{{ v.patient.patient_id }}</small></td>
+                        <td class="text-end">
+                            <form method="post" action="/doctor/visits/{{ v.pk }}/recall/">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Recall</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Completed -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-header">Completed today ({{ done|length }})</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <tbody>
+                    {% for v in done %}
+                    <tr>
+                        <td><strong>{{ v.token_number }}</strong></td>
+                        <td>{{ v.patient.full_name }} <small class="text-muted">{{ v.patient.patient_id }}</small></td>
+                        <td class="text-muted">{{ v.updated_at|time:"H:i" }}</td>
+                         <td class="text-end"><a href="/doctor/consultation/{{ v.pk }}/" class="btn btn-sm btn-outline-secondary">View</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td class="text-center text-muted py-3">No consultation completed yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <p class="text-muted small">This page refreshes automatically every 30 seconds.</p>
+
+</div>
+</body>
+</html>

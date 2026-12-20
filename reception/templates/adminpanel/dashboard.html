@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hospital Overview | CarePath</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width: 1200px;">
+
+    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">CarePath</h2>
+            <h5 class="text-muted mb-0">
+                Hospital overview: {{ selected_date|date:"l, d M Y" }}
+                {% if is_today %}<span class="badge bg-info text-dark">Today</span>{% endif %}
+            </h5>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/admin/" class="btn btn-outline-secondary btn-sm">Django admin</a>
+            <a href="/board/" target="_blank" class="btn btn-outline-secondary btn-sm">Display board</a>
+            <form method="post" action="/accounts/logout/">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Date navigation -->
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-4">
+        <a href="?date={{ previous_date }}" class="btn btn-outline-secondary btn-sm">&laquo; Previous day</a>
+        <form method="get" class="d-flex gap-2">
+            <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" class="form-control form-control-sm">
+            <button type="submit" class="btn btn-primary btn-sm">Go</button>
+        </form>
+        <a href="?date={{ next_date }}" class="btn btn-outline-secondary btn-sm">Next day &raquo;</a>
+        <a href="/hospital-admin/" class="btn btn-outline-primary btn-sm">Today</a>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">New patients</div>
+                    <div class="display-6 fw-bold">{{ patients.total }}</div>
+                    <div class="small">Online {{ patients.online }} | Reception {{ patients.reception }}</div>
+                    <div class="small text-muted">All active patients: {{ total_patients }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Appointments</div>
+                    <div class="display-6 fw-bold">{{ appointments.total }}</div>
+                    <div class="small">
+                        Booked {{ appointments.booked }} | Checked in {{ appointments.checked_in }}<br>
+                        Cancelled {{ appointments.cancelled }} | No-show {{ appointments.no_show }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Visits</div>
+                    <div class="display-6 fw-bold">{{ visit_stats.total }}</div>
+                    <div class="small">
+                        Appointment {{ visit_stats.from_appointment }} | Walk-in {{ visit_stats.walk_in }}<br>
+                        QR {{ visit_stats.qr }} | Manual {{ visit_stats.manual }}<br>
+                        Completed {{ visit_stats.completed }} | Open {{ visit_stats.still_open }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="card shadow-sm h-100 border-primary">
+                <div class="card-body">
+                    <div class="text-muted small">Queue status</div>
+                    <div class="display-6 fw-bold">{{ visit_stats.waiting }}</div>
+                    <div class="small">waiting</div>
+                    <div class="small">With doctor {{ visit_stats.with_doctor }} | Skipped {{ visit_stats.skipped }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <!-- Department-wise -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-header">Visits by department</div>
+                <table class="table mb-0">
+                    <thead><tr><th>Department</th><th class="text-end">Visits</th><th class="text-end">Completed</th></tr></thead>
+                    <tbody>
+                        {% for row in by_department %}
+                        <tr>
+                            <td>{{ row.doctor__department__name }}</td>
+                            <td class="text-end">{{ row.total }}</td>
+                            <td class="text-end">{{ row.completed }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">No visits on this date.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Doctor-wise -->
+        <div class="col-lg-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header">Visits by doctor</div>
+                <div class="table-responsive">
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Doctor</th><th>Department</th>
+                                <th class="text-end">Visits</th>
+                                <th class="text-end">Consulted</th>
+                                <th class="text-end">Waiting</th>
+                                <th>Status now</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for d in by_doctor %}
+                            <tr>
+                                <td>{{ d.display_name }}</td>
+                                <td>{{ d.department.name }}</td>
+                                <td class="text-end">{{ d.visits_count }}</td>
+                                <td class="text-end">{{ d.done_count }}</td>
+                                <td class="text-end">{{ d.waiting_count }}</td>
+                                <td><span class="badge bg-secondary">{{ d.get_current_status_display }}</span></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="text-center text-muted py-3">No doctors.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <!-- Lab -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header">Laboratory</div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between"><span>Ordered</span><strong>{{ lab.ordered }}</strong></div>
+                    <div class="d-flex justify-content-between"><span>Sample collected</span><strong>{{ lab.sample_collected }}</strong></div>
+                    <div class="d-flex justify-content-between"><span>Processing</span><strong>{{ lab.processing }}</strong></div>
+                    <hr>
+                    <div class="d-flex justify-content-between"><span>Reports uploaded on this date</span><strong>{{ lab.reports_on_date }}</strong></div>
+                    <div class="small text-muted mt-2">Pending numbers are for all days, not only this date.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pharmacy -->
+        <div class="col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header">Pharmacy</div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between"><span>Pending</span><strong>{{ pharmacy.pending }}</strong></div>
+                    <div class="d-flex justify-content-between"><span>Preparing</span><strong>{{ pharmacy.preparing }}</strong></div>
+                    <div class="d-flex justify-content-between"><span>Ready for pickup</span><strong>{{ pharmacy.ready }}</strong></div>
+                    <hr>
+                    <div class="d-flex justify-content-between"><span>Dispensed on this date</span><strong>{{ pharmacy.dispensed_on_date }}</strong></div>
+                    <div class="small text-muted mt-2">Pending numbers are for all days, not only this date.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Trend -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-header">Visits in the last 7 days</div>
+        <div class="card-body">
+            {% for row in trend %}
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <div style="width: 90px;" class="small text-muted">{{ row.date|date:"D, d M" }}</div>
+                <div class="flex-grow-1">
+                    <div class="progress" style="height: 18px;">
+                        <progress class="w-100" value="{{ row.count }}" max="{{ max_count }}"></progress>
+                    </div>
+                </div>
+                <div style="width: 30px;" class="text-end"><strong>{{ row.count }}</strong></div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <p class="text-muted small">This overview shows counts only. It does not show any patient's personal information.</p>
+
+</div>
+</body>
+</html>

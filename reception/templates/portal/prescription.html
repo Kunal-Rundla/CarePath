@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Prescription | CarePath</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width: 800px;">
+
+    <h2 class="mb-1">CarePath</h2>
+    <h4 class="text-muted mb-3">Prescription</h4>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                    <strong>{{ prescription.visit.doctor.display_name }}</strong>
+                    <span class="text-muted">({{ prescription.visit.doctor.department.name }})</span><br>
+                    <small class="text-muted">
+                        {{ prescription.visit.visit_date|date:"d M Y" }} | Visit {{ prescription.visit.visit_id }}
+                    </small>
+                </div>
+                <div>
+                    {% if prescription.status == "PENDING" %}
+                        <span class="badge bg-secondary">Sent to pharmacy</span>
+                    {% elif prescription.status == "PREPARING" %}
+                        <span class="badge bg-warning text-dark">Being prepared</span>
+                    {% elif prescription.status == "READY" %}
+                        <span class="badge bg-success">Ready for pickup</span>
+                    {% else %}
+                        <span class="badge bg-dark">Collected</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr><th>Medicine</th><th>Dosage</th><th>How often</th><th>For how long</th><th>Instructions</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in prescription.items.all %}
+                    <tr>
+                        <td><strong>{{ item.medicine_name }}</strong></td>
+                        <td>{{ item.dosage|default:"-" }}</td>
+                        <td>{{ item.frequency|default:"-" }}</td>
+                        <td>{{ item.duration|default:"-" }}</td>
+                        <td>{{ item.instructions|default:"-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="d-print-none">
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print</button>
+        <a href="/patient/" class="btn btn-outline-secondary">Back to my dashboard</a>
+    </div>
+
+</div>
+</body>
+</html>

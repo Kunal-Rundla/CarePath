@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="refresh" content="30">
+    <title>My CarePath</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width: 760px;">
+
+    <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <h2 class="mb-0">CarePath</h2>
+            <h5 class="text-muted mb-0">Hello, {{ patient.full_name }}</h5>
+            <span class="badge bg-dark">{{ patient.patient_id }}</span>
+        </div>
+               <div class="d-flex gap-2">
+            <a href="/notifications/" class="btn btn-outline-primary btn-sm">
+                Notifications
+                {% if unread_count %}<span class="badge bg-danger">{{ unread_count }}</span>{% endif %}
+            </a>
+            <form method="post" action="/accounts/logout/">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline-danger btn-sm">Logout</button>
+            </form>
+        </div>
+    </div>
+
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+        <h5 class="mt-4">Notifications</h5>
+    <div class="card shadow-sm mb-3">
+        <ul class="list-group list-group-flush">
+            {% for n in notifications %}
+            <li class="list-group-item {% if not n.is_read %}border-start border-primary border-4 fw-semibold{% endif %}">
+                {{ n.message }}
+                <div class="text-muted small fw-normal">{{ n.created_at|date:"d M, H:i" }}</div>
+            </li>
+            {% empty %}
+            <li class="list-group-item text-muted">No notifications yet.</li>
+            {% endfor %}
+        </ul>
+        <div class="card-footer text-end"><a href="/notifications/">View all</a></div>
+    </div>
+
+    <!-- Today's visit -->
+    <h5 class="mt-4">Today's visit</h5>
+    {% for item in current_visits %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between flex-wrap gap-3">
+                <div>
+                    <div class="text-muted small">Your token</div>
+                    <div style="font-size: 3.5rem; font-weight: 700; line-height: 1;">{{ item.visit.token_number }}</div>
+                    <span class="badge bg-secondary">{{ item.visit.visit_id }}</span>
+                </div>
+                <div class="flex-grow-1">
+                    <p class="mb-1">
+                        <strong>Dr. {{ item.visit.doctor.user.get_full_name|default:item.visit.doctor.user.username }}</strong>
+                        <span class="text-muted">({{ item.visit.doctor.department.name }})</span>
+                    </p>
+                    <p class="mb-2 text-muted">
+                        {{ item.visit.doctor.department.name }}{% if item.visit.doctor.department.location %}, {{ item.visit.doctor.department.location }}{% endif %}{% if item.visit.doctor.room_number %}, Room {{ item.visit.doctor.room_number }}{% endif %}
+                    </p>
+
+                    {% if item.visit.queue_status == "WAITING" %}
+                        <span class="badge bg-warning text-dark">Waiting</span>
+                        {% if item.patients_ahead == 0 %}
+                            <p class="mb-0 mt-2"><strong>You are next.</strong></p>
+                        {% else %}
+                            <p class="mb-0 mt-2">
+                                Patients ahead of you: <strong>{{ item.patients_ahead }}</strong><br>
+                                Estimated wait: about <strong>{{ item.wait_minutes }} minutes</strong>
+                            </p>
+                        {% endif %}
+                   
+                    {% if item.visit.prescription and item.visit.prescription.released_at %}
+                        <div class="mt-2">
+                            Prescription:
+                            <span class="badge bg-secondary">{{ item.visit.prescription.get_status_display }}</span>
+                            <a href="/patient/prescription/{{ item.visit.pk }}/">View</a>
+                        </div>
+                    {% endif %}
+                    {% elif item.visit.queue_status == "CALLED" or item.visit.queue_status == "IN_CONSULTATION" %}
+                        <div class="alert alert-success mb-0 mt-2">
+                            <strong>It is your turn.</strong> Please go to the doctor's room now.
+                        </div>
+                    {% elif item.visit.queue_status == "SKIPPED" %}
+                        <div class="alert alert-danger mb-0 mt-2">
+                            You were not present when your token was called. Please contact the reception.
+                        </div>
+                    {% else %}
+                        <span class="badge bg-info text-dark">{{ item.visit.get_queue_status_display }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="alert alert-light border">
+        You have no visit today. If you have an appointment today, please check in at the reception when you arrive.
+    </div>
+    {% endfor %}
+
+    {% if lab_orders %}
+<h5 class="mt-4">My Lab Tests</h5>
+<div class="card shadow-sm mb-3">
+    <ul class="list-group list-group-flush">
+        {% for o in lab_orders %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <div>
+                <strong>{{ o.test.name }}</strong>
+                <br>
+                <small class="text-muted">
+                    {{ o.ordered_at|date:"d M Y" }}
+                    | Dr. {{ o.visit.doctor.user.get_full_name|default:o.visit.doctor.user.username }}
+                </small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                    {% if o.status == "REPORT_READY" and o.report_file %}
+                        <a href="/reports/{{ o.pk }}/" target="_blank" class="btn btn-sm btn-outline-primary">View report</a>
+                    {% endif %}
+                    {% if o.status == "REPORT_READY" %}
+                        <span class="badge bg-success">{{ o.get_status_display }}</span>
+                    {% else %}
+                        <span class="badge bg-warning text-dark">{{ o.get_status_display }}</span>
+                    {% endif %}
+                </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+        {% if follow_ups %}
+    <h5 class="mt-4">Follow-up visits</h5>
+    <div class="card shadow-sm mb-3 border-warning">
+        <ul class="list-group list-group-flush">
+            {% for item in follow_ups %}
+            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>{{ item.consultation.follow_up_date|date:"D, d M Y" }}</strong>
+                    {% if item.days_left == 0 %}<span class="badge bg-danger">Today</span>
+                    {% elif item.days_left == 1 %}<span class="badge bg-warning text-dark">Tomorrow</span>
+                    {% elif item.days_left <= 3 %}<span class="badge bg-warning text-dark">In {{ item.days_left }} days</span>
+                    {% else %}<span class="badge bg-secondary">In {{ item.days_left }} days</span>{% endif %}
+                    <br>
+                    <small class="text-muted">
+                        with {{ item.consultation.visit.doctor.display_name }}
+                        ({{ item.consultation.visit.doctor.department.name }})
+                    </small>
+                </div>
+                <a href="/patient/book/?doctor={{ item.consultation.visit.doctor_id }}&date={{ item.consultation.follow_up_date|date:'Y-m-d' }}"
+                   class="btn btn-sm btn-outline-primary">Book follow-up</a>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <!-- Upcoming appointments -->
+        <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+        <h5 class="mb-0">Upcoming appointments</h5>
+        <a href="/patient/book/" class="btn btn-primary btn-sm">+ Book appointment</a>
+    </div>
+    <div class="card shadow-sm mb-3">
+        <ul class="list-group list-group-flush">
+            {% for a in upcoming %}
+                       <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>{{ a.appointment_date|date:"D, d M Y" }}, {{ a.start_time|time:"H:i" }}</strong>
+                    with Dr. {{ a.doctor.user.get_full_name|default:a.doctor.user.username }}
+                    <span class="text-muted">({{ a.doctor.department.name }})</span>
+                    <span class="badge bg-secondary">{{ a.reference }}</span>
+                </div>
+                <form method="post" action="/patient/appointments/{{ a.id }}/cancel/"
+                      onsubmit="return confirm('Cancel this appointment?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                </form>
+            </li>
+            {% empty %}
+            <li class="list-group-item text-muted">No upcoming appointments.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- Past visits -->
+    <h5 class="mt-4">Recent visits</h5>
+    <div class="card shadow-sm mb-3">
+        <ul class="list-group list-group-flush">
+            {% for v in past_visits %}
+            <li class="list-group-item">
+                {{ v.visit_date|date:"d M Y" }}: Dr. {{ v.doctor.user.get_full_name|default:v.doctor.user.username }}
+                <span class="text-muted">({{ v.doctor.department.name }})</span>
+                <span class="badge bg-secondary">{{ v.get_status_display }}</span>
+                {% for o in v.lab_orders.all %}
+    {% if o.status != "CANCELLED" %}
+        <div class="small mt-2">
+            <strong>{{ o.test.name }}:</strong>
+            <span class="badge bg-success">
+                {{ o.get_status_display }}
+            </span>
+        </div>
+    {% endif %}
+{% endfor %}
+            
+                {% if v.prescription %}<a href="/patient/prescription/{{ v.pk }}/" class="ms-2">View prescription</a>{% endif %}
+            </li>
+            {% empty %}
+            <li class="list-group-item text-muted">No past visits yet.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <p class="text-muted small">This page refreshes automatically every 30 seconds.</p>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Token {{ visit.token_number }} | CarePath</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        @media print {
+            body { background: #fff !important; }
+        }
+    </style>
+</head>
+<body class="bg-light">
+<div class="container py-4" style="max-width: 520px;">
+
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} d-print-none">{{ message }}</div>
+    {% endfor %}
+
+    <div class="card shadow-sm">
+        <div class="card-body text-center">
+            <h5 class="mb-0">CarePath</h5>
+            <small class="text-muted">OPD Token Slip</small>
+            <hr>
+
+            <div class="text-muted">Token number</div>
+            <div style="font-size: 4.5rem; font-weight: 700; line-height: 1;">{{ visit.token_number }}</div>
+            <div class="mt-2">
+                <span class="badge bg-dark">{{ visit.visit_id }}</span>
+                <span class="badge bg-secondary">{{ visit.get_source_display }}</span>
+            </div>
+            <hr>
+
+            <div class="text-start">
+                <p class="mb-1"><strong>{{ visit.patient.full_name }}</strong> ({{ visit.patient.patient_id }})</p>
+                <p class="mb-1">
+                    Dr. {{ visit.doctor.user.get_full_name|default:visit.doctor.user.username }}
+                    <span class="text-muted">({{ visit.doctor.department.name }})</span>
+                </p>
+                <p class="mb-1">
+                    <strong>Go to:</strong>
+                    {{ visit.doctor.department.name }}{% if visit.doctor.department.location %}, {{ visit.doctor.department.location }}{% endif %}{% if visit.doctor.room_number %}, Room {{ visit.doctor.room_number }}{% endif %}
+                </p>
+                <p class="mb-1"><strong>Patients ahead:</strong> {{ patients_ahead }}</p>
+                {% if visit.reason %}<p class="mb-1"><strong>Reason:</strong> {{ visit.reason }}</p>{% endif %}
+                <p class="mb-0 text-muted small">Checked in: {{ visit.checked_in_at|date:"d M Y, H:i" }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-3 d-print-none">
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print slip</button>
+        <a href="/reception/appointments/" class="btn btn-outline-secondary">Appointments</a>
+        <a href="/reception/" class="btn btn-outline-secondary">Dashboard</a>
+    </div>
+
+</div>
+</body>
+</html>
